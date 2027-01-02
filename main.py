@@ -14,12 +14,28 @@ mux = AnalogMux(servo2040.ADC_ADDR_0, servo2040.ADC_ADDR_1, servo2040.ADC_ADDR_2
 
 update_messages = True
 
-# (min_deg, max_deg, trim_offset, inverted, home_deg, degree adjust scale)
+# (min_deg, max_deg, trim_offset, inverted, home_deg, degree adjust scale rear is where battery connects
 SERVO_CONFIG = [
-    (-55.0, 60, 0.0, False, 0.0, 1),
-    (-90, 80.0, 0, False, 80, 1),
-    (-90.0, 90.0, -2.5, False, 25, 0.75),
-    (-75.0, 90.0, 12, False, -45.0, 1),
+    # Front Right Leg
+    (-55.0, 60, 0.0, False, 0.0, 1), #Hip Joint
+    (-90, 80.0, -7, True, -80, 1), #Thigh Joint
+    (-90.0, 90.0, -17, False, 75, 1), #Knee Joint
+    (-75.0, 90.0, 20, True, 10, 1), #Ankle Joint
+    # Rear Right Leg
+    (-55.0, 60, 0.0, False, 0.0, 1), #Hip Joint
+    (-90, 80.0, 0, False, -80, 1), #Thigh Joint
+    (-90.0, 90.0, 10, True, 75, 1), #Knee Joint
+    (-75.0, 90.0, 10, False, 20, 1), #Ankle Joint
+    # Rear Left Leg
+    (-55.0, 60, 0.0, False, 0.0, 1), #Hip Joint
+    (-90, 80.0, -20, True, -80, 1), #Thigh Joint
+    (-90.0, 90.0, -20, False, 75, 1), #Knee Joint
+    (-75.0, 90.0, 0, True, 0, 1), #Ankle Joint
+    # Front Left Leg
+    (-55.0, 60, 0.0, False, 0.0, 1), #Hip Joint
+    (-90, 80.0, 0, False, -80, 1), #Thigh Joint
+    (-90.0, 90.0, 0, True, 75, 1), #Knee Joint
+    (-75.0, 90.0, 0, False, 10, 1), #Ankle Joint
 ]
 
 ACTIVE_SERVO_CHANNELS_COUNT = len(SERVO_CONFIG)
@@ -108,6 +124,7 @@ try:
                                 raise IndexError("Servo index out of range")
                         for idx, deg in moves:
                             set_target(idx, deg)
+                            update_message(f"SET SERVO {idx},{deg}")
 
                     elif cmd == "ALL" and len(parts) == ACTIVE_SERVO_CHANNELS_COUNT + 1:
                         vals = [float(parts[i + 1]) for i in range(ACTIVE_SERVO_CHANNELS_COUNT)]
@@ -121,7 +138,23 @@ try:
                     elif cmd == "CUR":
                         mux.select(servo2040.CURRENT_SENSE_ADDR)
                         amps = cur_adc.read_current()
-                        print(f"CUR,{amps:.3f}")
+                        update_message(f"CUR,{amps:.3f}")
+
+                    elif cmd == "EN":
+                        if len(parts) == 2 and parts[1] in ("0", "1"):
+                            if parts[1] == "1":
+                                for s in servos:
+                                    s.enable()
+                                update_message("EN,SERVOS ENABLED")
+                            else:
+                                for s in servos:
+                                    s.disable()
+                                known = [False] * len(SERVO_CONFIG)
+                                target_degree = [None] * len(SERVO_CONFIG)
+                                update_message("EN,SERVOS DISABLED")
+                                clamp = 0
+                        else:
+                            print("ERR,EN requires 0 or 1")
 
                     else:
                         print("ERR,Bad command:", line)
